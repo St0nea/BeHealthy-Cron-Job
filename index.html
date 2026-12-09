@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shop prototype</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 2rem auto; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  #cart { font-size: 1.2rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+  td, th { padding: .5rem; border-bottom: 1px solid #ddd; text-align: left; }
+  input { width: 60px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Shop</h1>
+  <div id="cart">🛒 <strong id="cart-total">0</strong></div>
+</header>
+
+<table>
+  <thead><tr><th>Article</th><th>In stock</th><th>In cart</th><th>Expires in</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<script>
+const rows = document.getElementById('rows');
+let built = false;
+
+function fmt(s) {
+  if (s === null) return '–';
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function render(data) {
+  document.getElementById('cart-total').textContent = data.cart_total;
+
+  if (!built) {
+    rows.innerHTML = data.articles.map(a => `
+      <tr>
+        <td>${a.name}</td>
+        <td id="stock-${a.id}"></td>
+        <td id="cart-${a.id}"></td>
+        <td id="timer-${a.id}"></td>
+        <td>
+          <input type="number" id="qty-${a.id}" value="1" min="1">
+          <button onclick="addToCart(${a.id})">Add to cart</button>
+        </td>
+      </tr>`).join('');
+    built = true;
+  }
+
+  data.articles.forEach(a => {
+    document.getElementById('stock-' + a.id).textContent = a.standard_qty;
+    document.getElementById('cart-' + a.id).textContent = a.cart_qty;
+    document.getElementById('timer-' + a.id).textContent = fmt(a.seconds_left);
+  });
+}
+
+async function refresh() {
+  const res = await fetch('api.php?action=state');
+  render(await res.json());
+}
+
+async function addToCart(id) {
+  const qty = document.getElementById('qty-' + id).value;
+  const res = await fetch('api.php?action=add', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ id, qty })
+  });
+  const data = await res.json();
+  if (data.error) alert(data.error); else render(data);
+}
+
+refresh();
+setInterval(refresh, 2000); 
+</script>
+</body>
+</html>
